@@ -98,8 +98,10 @@ mp:
         connector: smallrye-kafka
         topic: test.fraud.decisions.v1
         bootstrap.servers: localhost:9092
-        key.serializer: org.apache.kafka.common.serialization.StringSerializer
-        value.serializer: org.apache.kafka.common.serialization.StringSerializer
+        key:
+          serializer: org.apache.kafka.common.serialization.StringSerializer
+        value:
+          serializer: org.apache.kafka.common.serialization.StringSerializer
   fault:
     tolerance:
       enabled: false
@@ -126,5 +128,7 @@ smallrye:
           connector: smallrye-kafka
           topic: test.fraud.decisions.v1
           bootstrap.servers: localhost:9092
-          key.serializer: org.apache.kafka.common.serialization.StringSerializer
-          value.serializer: org.apache.kafka.common.serialization.StringSerializer
+          key:
+            serializer: org.apache.kafka.common.serialization.StringSerializer
+          value:
+            serializer: org.apache.kafka.common.serialization.StringSerializer

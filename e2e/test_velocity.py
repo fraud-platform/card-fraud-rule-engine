@@ -59,8 +59,8 @@ class TestVelocityChecks:
                 response = client.post("/v1/evaluate/auth", json=payload)
                 assert response.status_code == 200
 
-    def test_velocity_results_in_response(self, client, test_card_hash):
-        """Test that response includes velocity-related fields."""
+    def test_velocity_evaluation_uses_normal_engine(self, client, test_card_hash):
+        """Verify velocity evaluation completes without entering fail-open mode."""
         payload = {
             "transaction_id": f"velocity-result-{test_card_hash}",
             "card_hash": test_card_hash,
@@ -72,4 +72,5 @@ class TestVelocityChecks:
         assert response.status_code == 200
 
         data = response.json()
-        assert "velocity_results" in data or "matched_rules" in data
+        assert data["engine_mode"] == "NORMAL"
+        assert data["engine_error_code"] is None

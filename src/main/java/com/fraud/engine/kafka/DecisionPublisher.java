@@ -3,12 +3,13 @@ package com.fraud.engine.kafka;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fraud.engine.domain.Decision;
+import io.smallrye.mutiny.Uni;
+import io.smallrye.reactive.messaging.kafka.KafkaClientService;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
-import org.eclipse.microprofile.reactive.messaging.Channel;
-import io.smallrye.reactive.messaging.MutinyEmitter;
-import io.smallrye.mutiny.Uni;
 import org.jboss.logging.Logger;
 
 import java.time.Duration;
@@ -30,10 +31,10 @@ import java.util.stream.Collectors;
 public class DecisionPublisher {
 
     private static final Logger LOG = Logger.getLogger(DecisionPublisher.class);
+    private static final String DECISION_EVENTS = "decision-events";
 
     @Inject
-    @Channel("decision-events")
-    MutinyEmitter<String> decisionEmitter;
+    KafkaClientService kafkaClientService;
 
     @Inject
     ObjectMapper objectMapper;
@@ -58,7 +59,7 @@ public class DecisionPublisher {
                         decision.getDecision());
             }
 
-            decisionEmitter.send(payload)
+            send(payload)
                     .subscribe()
                     .with(v -> {
                                 if (LOG.isDebugEnabled()) {
@@ -95,8 +96,7 @@ public class DecisionPublisher {
                 LOG.debugf("Publishing decision event (await): %s", decision.getDecisionId());
             }
 
-            Uni<Void> uni = decisionEmitter.send(payload);
-            uni.await().atMost(Duration.ofSeconds(5));
+            send(payload).await().atMost(Duration.ofSeconds(5));
 
             if (LOG.isDebugEnabled()) {
                 LOG.debugf("Decision event published (await): %s", decision.getDecisionId());
@@ -128,7 +128,7 @@ public class DecisionPublisher {
             }
 
             // Fire-and-forget: return immediately, don't wait for Kafka ack
-            decisionEmitter.send(payload)
+            send(payload)
                 .subscribe()
                 .with(
                     v -> {
@@ -146,6 +146,12 @@ public class DecisionPublisher {
             LOG.errorf(e, "Failed to publish decision event: %s", decision.getDecisionId());
             // Don't throw - just log and continue
         }
+    }
+
+    private Uni<RecordMetadata> send(String payload) {
+        // Use the configured producer to receive acknowledgments without an emitter subscription.
+        return kafkaClientService.<String, String>getProducer(DECISION_EVENTS)
+                .send(new ProducerRecord<>(topicName, payload));
     }
 
     /**

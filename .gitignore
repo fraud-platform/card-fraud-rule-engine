@@ -224,3 +224,4 @@ docs/04-testing/NEXT-SESSION-*.md
 docs/04-testing/JFR-ANALYSIS-*.md
 docs/04-testing/PROFILING-RESULTS-*.md
 
+.precommit-home/

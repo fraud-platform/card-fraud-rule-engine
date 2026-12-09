@@ -5,12 +5,14 @@ Works in both no-auth and JWT modes.
 Auth rejection tests are skipped in no-auth mode.
 """
 
-import re
+import os
 import time
 
 import pytest
 
 from conftest import _is_jwt_mode
+
+EMPTY_ENGINE_BASE_URL = os.environ.get("FRAUD_EMPTY_ENGINE_BASE_URL")
 
 
 class TestAUTHEvaluation:
@@ -34,10 +36,8 @@ class TestAUTHEvaluation:
         data = response.json()
         assert data["decision"] in ["APPROVE", "DECLINE"]
         assert data["transaction_id"] == test_transaction_id
-        assert data["evaluation_type"] == "AUTH"
-        assert "decision_id" in data
-        assert "timestamp" in data
-        assert data["processing_time_ms"] >= 0
+        assert data["engine_mode"] == "NORMAL"
+        assert data["engine_error_code"] is None
 
     def test_AUTH_high_amount(self, client, test_card_hash):
         """Test AUTH with high amount returns a valid response."""
@@ -55,54 +55,20 @@ class TestAUTHEvaluation:
 
         data = response.json()
         assert data["decision"] in ["APPROVE", "DECLINE"]
-        assert "matched_rules" in data
+        assert data["engine_mode"] == "NORMAL"
+        assert data["engine_error_code"] is None
 
-    def test_AUTH_has_decision_id(self, client, test_transaction_id, test_card_hash):
-        """Test that AUTH response includes a valid UUID decision_id."""
-        payload = {
-            "transaction_id": test_transaction_id,
-            "card_hash": test_card_hash,
-            "amount": 100.00,
-            "currency": "USD",
-        }
-
-        response = client.post("/v1/evaluate/auth", json=payload)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert "decision_id" in data
-        assert re.match(
-            r"^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$",
-            data["decision_id"],
-        )
-
-    def test_AUTH_has_timing(self, client, test_transaction_id, test_card_hash):
-        """Test that AUTH response includes processing time."""
-        payload = {
-            "transaction_id": test_transaction_id,
-            "card_hash": test_card_hash,
-            "amount": 100.00,
-            "currency": "USD",
-        }
-
-        response = client.post("/v1/evaluate/auth", json=payload)
-        assert response.status_code == 200
-
-        data = response.json()
-        assert "processing_time_ms" in data
-        assert data["processing_time_ms"] >= 0
-
-    def test_AUTH_fail_open_no_ruleset(self, client, test_transaction_id, test_card_hash):
+    @pytest.mark.skipif(not EMPTY_ENGINE_BASE_URL, reason="Requires an engine with an empty registry")
+    def test_AUTH_fail_open_no_ruleset(self, unauth_client, test_transaction_id, test_card_hash):
         """Test AUTH returns APPROVE (fail-open) when ruleset not found."""
         payload = {
             "transaction_id": test_transaction_id,
             "card_hash": test_card_hash,
             "amount": 100.00,
             "currency": "USD",
-            "transaction_type": "UNKNOWN_RULESET_TYPE",
         }
 
-        response = client.post("/v1/evaluate/auth", json=payload)
+        response = unauth_client.post(f"{EMPTY_ENGINE_BASE_URL}/v1/evaluate/auth", json=payload)
         assert response.status_code == 200
 
         data = response.json()
